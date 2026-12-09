@@ -29,14 +29,29 @@ export function configure(c: Configurer) {
         url: 'https://github.com/floooh/skcc',
         files: ['fibs-skcc-lib.ts']
     });
+    c.addImport({
+        name: 'ImGuiColorTextEdit',
+        url: 'https://github.com/goossens/ImGuiColorTextEdit',
+    })
 }
 
 export function build(b: Builder): void {
+    b.addCmakeVariable('CMAKE_CXX_STANDARD', '17'); // needed by ImGuiColorTextEditor
+    b.addTarget('texteditor', 'lib', (t) => {
+        t.setDir(b.importDir('ImGuiColorTextEdit'));
+        t.addSources([
+            'TextEditor.cpp',
+            'TextEditor.h',
+            'TextEditorLanguages.h',
+        ]);
+        t.addIncludeDirectories(['.']);
+        t.addDependencies(['imgui-docking']);
+    });
     b.addTarget({
         name: 'sokol-shadertoy',
         type: 'windowed-exe',
         dir: 'src',
-        sources: ['main.c', 'ui.c', 'sokol.c'],
-        deps: ['sokol', 'imgui-docking'],
+        sources: ['main.c', 'ui.c', 'ui_editor.cc', 'sokol.c'],
+        deps: ['sokol', 'texteditor'],
     });
 }

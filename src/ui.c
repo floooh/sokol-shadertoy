@@ -5,9 +5,15 @@
 #include "sokol_app_imgui.h"
 #include "sokol_gfx_imgui.h"
 #include "ui.h"
+#include "ui_editor.h"
 
 void ui_init(void) {
     igGetIO()->ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    ui_editor_init();
+}
+
+void ui_shutdown(void) {
+    ui_editor_shutdown();
 }
 
 static void ui_menu(void) {
@@ -22,21 +28,21 @@ static void ui_menu(void) {
             igEndMenu();
         }
         if (igBeginMenu("Edit")) {
-            if (igMenuItem("Undo")) {
-                // FIXME
+            if (igMenuItemEx("Undo", 0, false, ui_editor_can_undo())) {
+                ui_editor_undo();
             }
-            if (igMenuItem("Redo")) {
-                // FIXME
+            if (igMenuItemEx("Redo", 0, false, ui_editor_can_redo())) {
+                ui_editor_redo();
             }
             igSeparator();
             if (igMenuItem("Cut")) {
-                // FIXME
+                ui_editor_cut();
             }
             if (igMenuItem("Copy")) {
-                // FIXME
+                ui_editor_copy();
             }
             if (igMenuItem("Paste")) {
-                // FIXME
+                ui_editor_paste();
             }
             igEndMenu();
         }
@@ -72,10 +78,16 @@ void ui_draw(void) {
     if (!igDockBuilderGetNode(dockspace_id)) {
         ui_dock_layout(dockspace_id);
     }
-    igDockSpaceOverViewportEx(dockspace_id, igGetMainViewport(), ImGuiDockNodeFlags_None, 0);
+    const ImGuiDockNodeFlags dock_node_flags =
+        ImGuiDockNodeFlags_NoUndocking |
+        ImGuiDockNodeFlags_NoWindowMenuButton |
+        ImGuiDockNodeFlags_NoDockingOverMe |
+        ImGuiDockNodeFlags_NoDockingSplit |
+        ImGuiDockNodeFlags_NoTabBar;
+    igDockSpaceOverViewportEx(dockspace_id, igGetMainViewport(), dock_node_flags, 0);
 
     if (igBegin("Editor", 0, 0)) {
-        // FIXME
+        ui_editor_draw();
     }
     igEnd();
     if (igBegin("Display", 0, 0)) {

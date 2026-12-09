@@ -39,6 +39,7 @@ static void frame(void) {
 }
 
 static void shutdown(void) {
+    ui_shutdown();
     simgui_shutdown();
     sappimgui_shutdown();
     sgimgui_shutdown();
