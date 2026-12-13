@@ -51,7 +51,15 @@ export function build(b: Builder): void {
         name: 'sokol-shadertoy',
         type: 'windowed-exe',
         dir: 'src',
-        sources: ['main.c', 'ui.c', 'ui_editor.cc', 'sokol.c'],
-        deps: ['sokol', 'texteditor'],
+        sources: [
+            'main.c',
+            'gfx.c',
+            'shd.c',
+            'ui.c',
+            'ui_display.c',
+            'ui_editor.cc',
+            'sokol.c',
+        ],
+        deps: ['sokol', 'texteditor', 'skcc-lib'],
     });
 }

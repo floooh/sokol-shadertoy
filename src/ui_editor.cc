@@ -1,28 +1,33 @@
 #include <TextEditor.h>
+#include "shd.h"
 #include "ui_editor.h"
-#include <string.h>
 #include <assert.h>
+#include <map>
+#include <string>
 
 static struct {
     TextEditor* editor = nullptr;
     std::string text_cache;
     bool text_changed = false;
+    std::map<int, std::string> marker_texts;
 } state;
 
 extern "C" {
 
-void ui_editor_init(void) {
+void ui_editor_init(const char* default_snippet) {
     assert(nullptr == state.editor);
     state.editor = new TextEditor();
     state.editor->SetLanguage(TextEditor::LookupLanguage("GLSL"));
     state.editor->SetPalette(TextEditor::GetDarkPalette());
     state.editor->SetChangeCallback([] { state.text_changed = true; }, 500); // 500ms debounce
+    state.editor->SetText(default_snippet);
 }
 
 void ui_editor_shutdown(void) {
     assert(state.editor);
     delete state.editor;
     state.editor = nullptr;
+    state.marker_texts.clear();
 }
 
 void ui_editor_draw(void) {
@@ -87,13 +92,22 @@ void ui_editor_paste(void) {
 void ui_editor_clear_errors(void) {
     assert(state.editor);
     state.editor->ClearMarkers();
+    state.marker_texts.clear();
 }
 
-void ui_editor_add_error(int line, const char* msg) {
+void ui_editor_add_error(int line, bool is_error, const char* msg) {
     assert(state.editor);
     assert(line > 0);
+    // TextEditor keeps one marker per line, merge messages on the same line
+    std::string& text = state.marker_texts[line];
+    if (!text.empty()) {
+        text += "\n";
+    }
+    text += msg;
+    const ImU32 col = is_error ? IM_COL32(255, 80, 80, 255) : IM_COL32(255, 200, 60, 255);
+    const ImU32 bg  = is_error ? IM_COL32(255, 80, 80, 64)  : IM_COL32(255, 200, 60, 48);
     // AddMarker is 0-based, compile errors are 1-based
-    state.editor->AddMarker((size_t)(line - 1), IM_COL32(255, 80, 80, 255), IM_COL32(255, 80, 80, 64), msg, msg);
+    state.editor->AddMarker((size_t)(line - 1), col, bg, text, text);
 }
 
 } // extern "C"

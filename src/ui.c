@@ -6,13 +6,19 @@
 #include "sokol_gfx_imgui.h"
 #include "ui.h"
 #include "ui_editor.h"
+#include "ui_display.h"
 
-void ui_init(void) {
+void ui_init(const ui_desc_t* desc) {
+    assert(desc);
+    assert((desc->initial_tex_width > 0) && (desc->initial_tex_height > 0));
+    assert(desc->default_snippet);
     igGetIO()->ConfigFlags |= ImGuiConfigFlags_DockingEnable;
-    ui_editor_init();
+    ui_editor_init(desc->default_snippet);
+    ui_display_init(desc->initial_tex_width, desc->initial_tex_height);
 }
 
 void ui_shutdown(void) {
+    ui_display_shutdown();
     ui_editor_shutdown();
 }
 
@@ -71,7 +77,7 @@ static void ui_dock_layout(ImGuiID dockspace_id) {
     igDockBuilderFinish(dockspace_id);
 }
 
-void ui_draw(void) {
+void ui_draw(sg_view tex_view, sg_sampler smp) {
     ui_menu();
 
     ImGuiID dockspace_id = igGetID("MainDockSpace");
@@ -91,7 +97,7 @@ void ui_draw(void) {
     }
     igEnd();
     if (igBegin("Display", 0, 0)) {
-        // FIXME
+        ui_display_draw(tex_view, smp);
     }
     igEnd();
     if (igBegin("Log", 0, 0)) {

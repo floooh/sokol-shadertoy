@@ -6,7 +6,7 @@ extern "C" {
 #endif
 
 
-void ui_editor_init(void);
+void ui_editor_init(const char* default_snippet);
 void ui_editor_shutdown(void);
 void ui_editor_draw(void);
 void ui_editor_set_text(const char* text);
@@ -20,7 +20,7 @@ void ui_editor_cut(void);
 void ui_editor_copy(void);
 void ui_editor_paste(void);
 void ui_editor_clear_errors(void);
-void ui_editor_add_error(int line, const char* msg);
+void ui_editor_add_error(int line, bool is_error, const char* msg);
 
 #ifdef __cplusplus
 }

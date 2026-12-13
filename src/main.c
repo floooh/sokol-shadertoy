@@ -7,7 +7,14 @@
 #include "sokol_imgui.h"
 #include "sokol_gfx_imgui.h"
 #include "sokol_app_imgui.h"
+#include "gfx.h"
+#include "shd.h"
 #include "ui.h"
+#include "ui_display.h"
+#include "ui_editor.h"
+
+#define INITIAL_TEX_WIDTH (256)
+#define INITIAL_TEX_HEIGHT (256)
 
 static void init(void) {
     sg_setup(&(sg_desc){
@@ -17,7 +24,17 @@ static void init(void) {
     sgimgui_setup(&(sgimgui_desc_t){0});
     sappimgui_setup();
     simgui_setup(&(simgui_desc_t){0});
-    ui_init();
+    shd_init();
+    gfx_init(&(gfx_desc_t){
+        .initial_tex_width = INITIAL_TEX_WIDTH,
+        .initial_tex_height = INITIAL_TEX_HEIGHT,
+        .shader_desc = shd_shader_desc(),
+    });
+    ui_init(&(ui_desc_t){
+        .initial_tex_width = INITIAL_TEX_WIDTH,
+        .initial_tex_height = INITIAL_TEX_HEIGHT,
+        .default_snippet = shd_default_snippet(),
+    });
 }
 
 static void frame(void) {
@@ -29,8 +46,24 @@ static void frame(void) {
         .dpi_scale = sapp_dpi_scale(),
     });
 
-    ui_draw();
+    if (ui_editor_changed()) {
+        if (shd_compile(ui_editor_get_text())) {
+            gfx_update_shader(shd_shader_desc());
+        }
+        ui_editor_clear_errors();
+        for (int i = 0; i < shd_num_messages(); i++) {
+            const shd_message_t msg = shd_message(i);
+            ui_editor_add_error((msg.line > 0) ? msg.line : 1, msg.error, msg.text);
+        }
+    }
 
+    gfx_update_size(ui_display_width(), ui_display_height());
+    ui_draw(gfx_tex_view(), gfx_sampler());
+
+    // the offscreen shadertoy render pass
+    gfx_draw_pass();
+
+    // the display/ui pass
     simgui_flush();
     sg_begin_pass(&(sg_pass){ .swapchain = sglue_swapchain() });
     simgui_draw();
@@ -40,6 +73,8 @@ static void frame(void) {
 
 static void shutdown(void) {
     ui_shutdown();
+    shd_shutdown();
+    gfx_shutdown();
     simgui_shutdown();
     sappimgui_shutdown();
     sgimgui_shutdown();
