@@ -1,5 +1,6 @@
 #pragma once
 #include "sokol_gfx.h"
+#include "shd.h"
 
 typedef struct {
     int initial_tex_width;
@@ -13,4 +14,4 @@ void gfx_update_size(int width, int height);
 void gfx_update_shader(const sg_shader_desc* shd_desc);
 sg_view gfx_tex_view(void);
 sg_sampler gfx_sampler(void);
-void gfx_draw_pass(void);
+void gfx_draw_pass(const shd_params_t* shd_params);

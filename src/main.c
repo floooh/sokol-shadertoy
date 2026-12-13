@@ -16,6 +16,11 @@
 #define INITIAL_TEX_WIDTH (256)
 #define INITIAL_TEX_HEIGHT (256)
 
+static struct {
+    double time;
+    uint32_t frame;
+} state;
+
 static void init(void) {
     sg_setup(&(sg_desc){
         .environment = sglue_environment(),
@@ -38,6 +43,9 @@ static void init(void) {
 }
 
 static void frame(void) {
+    const double dt = sapp_frame_duration();
+    state.time += dt;
+    state.frame += 1;
     sappimgui_track_frame();
     simgui_new_frame(&(simgui_frame_desc_t){
         .width = sapp_width(),
@@ -49,6 +57,8 @@ static void frame(void) {
     if (ui_editor_changed()) {
         if (shd_compile(ui_editor_get_text())) {
             gfx_update_shader(shd_shader_desc());
+            state.frame = 0;
+            state.time = 0.0;
         }
         ui_editor_clear_errors();
         for (int i = 0; i < shd_num_messages(); i++) {
@@ -61,7 +71,24 @@ static void frame(void) {
     ui_draw(gfx_tex_view(), gfx_sampler());
 
     // the offscreen shadertoy render pass
-    gfx_draw_pass();
+    gfx_draw_pass(&(shd_params_t){
+        .iResolution = {
+            (float)ui_display_width(),
+            (float)ui_display_height(),
+            1.0f
+        },
+        .iTime = (float)state.time,
+        .iTimeDelta = (float)dt,
+        .iFrame = (int32_t)(state.frame & 0x7FFFFFFF),
+        .iFrameRate = (float)(1.0 / dt),
+        .iMouse = {
+            [0] = ui_display_mouse(0),
+            [1] = ui_display_mouse(1),
+            [2] = ui_display_mouse(2),
+            [3] = ui_display_mouse(3),
+        },
+        // FIXME: other params
+    });
 
     // the display/ui pass
     simgui_flush();

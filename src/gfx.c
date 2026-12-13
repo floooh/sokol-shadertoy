@@ -1,7 +1,5 @@
 #include "gfx.h"
 #include <assert.h>
-#include "shd.h"
-#include "sokol_app.h"
 
 static struct {
     int width;
@@ -12,8 +10,6 @@ static struct {
     sg_sampler smp;
     sg_shader shd;
     sg_pipeline pip;
-    double time;
-    uint32_t frame;
 } state;
 
 void gfx_init(const gfx_desc_t* desc) {
@@ -80,15 +76,10 @@ void gfx_update_shader(const sg_shader_desc* desc) {
             },
             .colors[0].pixel_format = SG_PIXELFORMAT_RGBA8,
         });
-        state.time = 0.0;
-        state.frame = 0;
     }
 }
 
-void gfx_draw_pass(void) {
-    const double dt = sapp_frame_duration();
-    state.time += dt;
-    state.frame += 1;
+void gfx_draw_pass(const shd_params_t* shd_params) {
     sg_begin_pass(&(sg_pass){
         .action = {
             .colors[0] = {
@@ -100,15 +91,10 @@ void gfx_draw_pass(void) {
     });
     if (state.pip.id) {
         sg_apply_pipeline(state.pip);
-        const shd_params_t shd_params = {
-            .iResolution = { (float)state.width, (float)state.height, 1.0f },
-            .iTime = (float)state.time,
-            .iTimeDelta = (float)dt,
-            .iFrame = (int32_t)(state.frame & 0x7FFFFFFF),
-            .iFrameRate = (float)(1.0 / dt),
-            // FIXME: other params
-        };
-        sg_apply_uniforms(0, &SG_RANGE(shd_params));
+        sg_apply_uniforms(0, &(sg_range){
+            .ptr = shd_params,
+            .size = sizeof(*shd_params),
+        });
         sg_draw(0, 3, 1);
     }
     sg_end_pass();
