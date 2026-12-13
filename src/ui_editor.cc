@@ -21,6 +21,16 @@ void ui_editor_init(const char* default_snippet) {
     state.editor->SetPalette(TextEditor::GetDarkPalette());
     state.editor->SetChangeCallback([] { state.text_changed = true; }, 500); // 500ms debounce
     state.editor->SetText(default_snippet);
+
+    if (ImGui::GetIO().ConfigMacOSXBehaviors) {
+        using F = TextEditor::Function;
+        TextEditor::KeyMappings km = state.editor->GetKeyMappings();
+        km.insertMapping(ImGuiMod_Ctrl | ImGuiKey_LeftArrow, false, F::moveToStartOfLine);
+        km.insertMapping(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_LeftArrow, false, F::moveToStartOfLineAndSelect);
+        km.insertMapping(ImGuiMod_Ctrl | ImGuiKey_RightArrow, false, F::moveToEndOfLine);
+        km.insertMapping(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_RightArrow, false, F::moveToEndOfLineAndSelect);
+        state.editor->SetKeyMappings(km);
+    }
 }
 
 void ui_editor_shutdown(void) {
