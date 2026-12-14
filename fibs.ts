@@ -1,4 +1,4 @@
-import { Builder, ConfigDesc, Configurer, Project } from 'jsr:@floooh/fibs@^1';
+import { Builder, ConfigDesc, Configurer, Project, log, util } from 'jsr:@floooh/fibs@^1';
 
 export function configure(c: Configurer) {
     c.addImport({
@@ -35,10 +35,21 @@ export function configure(c: Configurer) {
     })
     // forward the sokol-gfx backend from the config options
     // (undefined in the builtin configs: sokol.ts auto-selects the backend)
-    c.addImportOptions((p: Project) => ({
-        sokol: { backend: p.activeConfig().options.backend },
-    }));
+    c.addImportOptions((p: Project) => {
+        // like sokol-samples: no Closure pass for Emscripten + WebGPU until
+        // https://issues.chromium.org/issues/529689760 is fixed
+        let emscUseClosure = true;
+        if (p.activeConfig().name.startsWith('wgpu-emsc')) {
+            log.warn('disabling Emscripten Closure pass (see: https://issues.chromium.org/issues/529689760)');
+            emscUseClosure = false;
+        }
+        return {
+            sokol: { backend: p.activeConfig().options.backend },
+            emscripten: { useClosure: emscUseClosure },
+        };
+    });
     addVulkanConfigs(c);
+    addWebGPUConfigs(c);
 }
 
 function addVulkanConfigs(c: Configurer) {
@@ -58,6 +69,43 @@ function addVulkanConfigs(c: Configurer) {
         { ...win, ...vscode, ...release, ...vk, name: 'vk-win-vscode-release' },
         { ...win, ...ninja, ...debug, ...vk, name: 'vk-win-ninja-debug' },
         { ...win, ...ninja, ...release, ...vk, name: 'vk-win-ninja-release' },
+    ] as ConfigDesc[];
+    configs.forEach((config) => c.addConfig(config));
+}
+
+function addWebGPUConfigs(c: Configurer) {
+    // same as the 'emsc-*' configs in fibs-extras/emscripten.ts
+    const emsc: ConfigDesc = {
+        name: 'emsc',
+        platform: 'emscripten',
+        compiler: 'clang',
+        runner: 'emscripten',
+        buildMode: 'debug',
+        toolchainFile: `${c.sdkDir()}/emsdk/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake`,
+        cmakeVariables: {
+            CMAKE_EXECUTABLE_SUFFIX: '.html',
+        },
+        validate: () => {
+            if (!util.dirExists(`${c.sdkDir()}/emsdk`)) {
+                return {
+                    valid: false,
+                    hints: [`Emscripten SDK not installed (run 'fibs emsdk install')`],
+                };
+            } else {
+                return { valid: true, hints: [] };
+            }
+        },
+    };
+    const ninja = { generator: 'ninja' };
+    const vscode = { generator: 'ninja', opener: 'vscode' };
+    const release = { buildMode: 'release' };
+    const debug = { buildMode: 'debug' };
+    const wgpu = { options: { backend: 'wgpu' } };
+    const configs = [
+        { ...emsc, ...vscode, ...debug, ...wgpu, name: 'wgpu-emsc-vscode-debug' },
+        { ...emsc, ...vscode, ...release, ...wgpu, name: 'wgpu-emsc-vscode-release' },
+        { ...emsc, ...ninja, ...debug, ...wgpu, name: 'wgpu-emsc-ninja-debug' },
+        { ...emsc, ...ninja, ...release, ...wgpu, name: 'wgpu-emsc-ninja-release' },
     ] as ConfigDesc[];
     configs.forEach((config) => c.addConfig(config));
 }
