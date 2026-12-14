@@ -7,6 +7,11 @@
 #include "ui.h"
 #include "ui_editor.h"
 #include "ui_display.h"
+#include "filedialog.h"
+#include "util.h"
+#include <memory.h>
+
+#define UI_MAX_SOURCE_SIZE (1024 * 1024)
 
 void ui_init(const ui_desc_t* desc) {
     assert(desc);
@@ -22,14 +27,82 @@ void ui_shutdown(void) {
     ui_editor_shutdown();
 }
 
+static const void* ui_parent_window(void) {
+    #if defined(__EMSCRIPTEN__)
+        return 0;
+    #elif defined(__APPLE__)
+        return sapp_macos_get_window();
+    #elif defined(_WIN32)
+        return sapp_win32_get_hwnd();
+    #elif defined(__linux__)
+        return sapp_x11_get_window();
+    #else
+        return 0;
+    #endif
+}
+
+static void ui_load_cb(const fdlg_load_response_t* r) {
+    if (r->opened) {
+        if (r->file_size <= UI_MAX_SOURCE_SIZE) {
+            fdlg_bind_buffer((fdlg_range_t){
+                .ptr = malloc(r->file_size + 1),
+                .size = r->file_size,
+            });
+        }
+    } else if (r->loaded) {
+        char* text = (char*)r->buffer.ptr;
+        text[r->data.size] = 0; // safe because alloc size is +1
+        ui_editor_set_text(text);
+    }
+    if (r->finished) {
+        free((void*)r->buffer.ptr);
+    }
+}
+
+static void ui_save_cb(const fdlg_save_response_t* r) {
+    free(r->user_data);
+}
+
+static void ui_save(bool last_file) {
+    const char* src = ui_editor_get_text();
+    const size_t len = strlen(src);
+    char* text = malloc(len + 1);
+    memcpy(text, src, len + 1);
+    const bool started = fdlg_save(&(fdlg_save_desc_t){
+        .title = "Save Shader",
+        .default_name = "shader.glsl",
+        .parent_window = ui_parent_window(),
+        .last_file = last_file,
+        .data = { .ptr = text, .size = len },
+        .callback = ui_save_cb,
+        .user_data = text,
+    });
+    if (!started) {
+        free(text);
+    }
+}
+
+static void ui_open(void) {
+    fdlg_load(&(fdlg_load_desc_t){
+        .title = "Open Shader",
+        .parent_window = ui_parent_window(),
+        .callback = ui_load_cb,
+    });
+}
+
 static void ui_menu(void) {
     if (igBeginMainMenuBar()) {
         if (igBeginMenu("File")) {
-            if (igMenuItem("Open...")) {
-                // FIXME
+            const bool osx = igGetIO()->ConfigMacOSXBehaviors;
+            const bool idle = !fdlg_busy();
+            if (igMenuItemEx("Open...", osx ? "Cmd+O" : "Ctrl+O", false, idle)) {
+                ui_open();
             }
-            if (igMenuItem("Save As...")) {
-                // FIXME
+            if (igMenuItemEx("Save", osx ? "Cmd+S" : "Ctrl+S", false, idle)) {
+                ui_save(true);
+            }
+            if (igMenuItemEx("Save As...", osx ? "Cmd+Shift+S" : "Ctrl+Shift+S", false, idle)) {
+                ui_save(false);
             }
             igEndMenu();
         }
@@ -57,7 +130,30 @@ static void ui_menu(void) {
             sappimgui_draw_menu("App");
             igEndMenu();
         }
+        if (!util_is_chromium_or_native()) {
+            const char* msg = "Works best in Chrome";
+            const float w = igCalcTextSize(msg).x;
+            const float avail = igGetContentRegionAvail().x;
+            if (avail > w) {
+                igSetCursorPosX(igGetCursorPosX() + avail - w);
+            }
+            igTextColored((ImVec4){ 1.0f, 0.8f, 0.2f, 1.0f }, "%s", msg);
+            igSetItemTooltip("Saving is not fully supported on non-Chrome browsers.");
+        }
         igEndMainMenuBar();
+    }
+}
+
+static void ui_shortcuts(void) {
+    const ImGuiInputFlags flags = ImGuiInputFlags_RouteGlobal | ImGuiInputFlags_RouteOverFocused;
+    if (igShortcut(ImGuiMod_Ctrl | ImGuiKey_O, flags)) {
+        ui_open();
+    }
+    if (igShortcut(ImGuiMod_Ctrl | ImGuiKey_S, flags)) {
+        ui_save(true);
+    }
+    if (igShortcut(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_S, flags)) {
+        ui_save(false);
     }
 }
 
@@ -78,6 +174,7 @@ static void ui_dock_layout(ImGuiID dockspace_id) {
 }
 
 void ui_draw(sg_view tex_view, sg_sampler smp) {
+    ui_shortcuts();
     ui_menu();
 
     ImGuiID dockspace_id = igGetID("MainDockSpace");
