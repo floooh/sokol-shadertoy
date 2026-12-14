@@ -702,9 +702,28 @@ _FDLG_PRIVATE void _fdlg_backend_shutdown(void) {
 #elif defined(_FDLG_LINUX)
 
 // argv builder, the strings are stored zero-separated in _fdlg.lnx.args
+// without a default folder, zenity and kdialog start in the folder of the
+// last loaded or saved file (unlike the macOS and Windows dialogs they don't
+// remember it themselves, and the start path below overrides kdialog's memory)
+_FDLG_PRIVATE bool _fdlg_linux_use_last_folder(const _fdlg_show_t* desc) {
+    const bool has_folder = desc->default_folder && desc->default_folder[0];
+    return !has_folder && (_fdlg.last_path[0] == '/');
+}
+
 // the start path for zenity and kdialog: [CWD/]FOLDER/[NAME], always absolute,
-// a relative or missing folder is relative to the current directory
+// a relative or missing folder is relative to the current directory, a missing
+// folder is the folder of the last loaded or saved file if there is one
 _FDLG_PRIVATE void _fdlg_linux_start_path(_fdlg_strbuf_t* sb, const _fdlg_show_t* desc) {
+    if (_fdlg_linux_use_last_folder(desc)) {
+        const char* last_slash = strrchr(_fdlg.last_path, '/');
+        for (const char* c = _fdlg.last_path; c <= last_slash; c++) {
+            _fdlg_sb_putc(sb, *c);
+        }
+        if (desc->save && desc->default_name) {
+            _fdlg_sb_puts(sb, desc->default_name);
+        }
+        return;
+    }
     const char* folder = desc->default_folder ? desc->default_folder : "";
     if (folder[0] != '/') {
         char cwd[FDLG_MAX_PATH_LENGTH];
@@ -769,7 +788,7 @@ _FDLG_PRIVATE void _fdlg_zenity_args(_fdlg_argv_t* a, const _fdlg_show_t* desc) 
         _fdlg_arg_end(a);
     }
     const bool has_name = desc->save && desc->default_name;
-    if (desc->default_folder || has_name) {
+    if (desc->default_folder || has_name || _fdlg_linux_use_last_folder(desc)) {
         _fdlg_arg_begin(a);
         _fdlg_sb_puts(&a->sb, "--filename=");
         _fdlg_linux_start_path(&a->sb, desc);

@@ -140,6 +140,12 @@
 
     File I/O on native platforms is synchronous inside fdlg_dowork().
 
+    FOLDERS: without a 'default_folder', the dialogs start in the folder
+    they remember: macOS and Windows remember the last folder per app (also
+    across restarts), on Linux (zenity, kdialog) the dialog starts in the
+    folder of the last loaded or saved file of this run (else the current
+    directory). A 'default_folder' always wins.
+
     The parent window is optional: NSWindow* on macOS, HWND on Windows,
     the X11 Window (cast to a pointer) on Linux, ignored on the web. With
     sokol_app.h: sapp_macos_get_window(), sapp_win32_get_hwnd(),
@@ -199,7 +205,7 @@ typedef struct fdlg_load_response_t {
 
 typedef struct fdlg_load_desc_t {
     const char* title;          // optional
-    const char* default_folder; // optional, absolute or relative to the current directory (ignored on the web)
+    const char* default_folder; // optional, absolute or relative to the current directory (ignored on the web), see FOLDERS
     const void* parent_window;  // optional: NSWindow*, HWND or X11 Window
     fdlg_range_t buffer;        // optional, else bind a buffer in the 'opened' callback
                                 // must stay valid until the 'finished' callback
@@ -219,7 +225,7 @@ typedef struct fdlg_save_response_t {
 
 typedef struct fdlg_save_desc_t {
     const char* title;          // optional
-    const char* default_folder; // optional, absolute or relative to the current directory (ignored on the web)
+    const char* default_folder; // optional, absolute or relative to the current directory (ignored on the web), see FOLDERS
     const char* default_name;   // optional (web: the suggested or download name, default 'untitled')
     const void* parent_window;  // optional: NSWindow*, HWND or X11 Window
     bool last_file;             // quick-save: no dialog if there is a last loaded/saved file (see SAVING)
