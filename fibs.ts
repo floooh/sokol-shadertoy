@@ -1,4 +1,4 @@
-import { Builder, Configurer } from 'jsr:@floooh/fibs@^1';
+import { Builder, ConfigDesc, Configurer, Project } from 'jsr:@floooh/fibs@^1';
 
 export function configure(c: Configurer) {
     c.addImport({
@@ -33,6 +33,33 @@ export function configure(c: Configurer) {
         name: 'ImGuiColorTextEdit',
         url: 'https://github.com/goossens/ImGuiColorTextEdit',
     })
+    // forward the sokol-gfx backend from the config options
+    // (undefined in the builtin configs: sokol.ts auto-selects the backend)
+    c.addImportOptions((p: Project) => ({
+        sokol: { backend: p.activeConfig().options.backend },
+    }));
+    addVulkanConfigs(c);
+}
+
+function addVulkanConfigs(c: Configurer) {
+    const win = { platform: 'windows', compiler: 'msvc' };
+    const linux = { platform: 'linux' };
+    const ninja = { generator: 'ninja' };
+    const vscode = { generator: 'ninja', opener: 'vscode' };
+    const release = { buildMode: 'release' };
+    const debug = { buildMode: 'debug' };
+    const vk = { options: { backend: 'vulkan' } };
+    const configs = [
+        { ...linux, ...vscode, ...debug, ...vk, name: 'vk-linux-vscode-debug' },
+        { ...linux, ...vscode, ...release, ...vk, name: 'vk-linux-vscode-release' },
+        { ...linux, ...ninja, ...debug, ...vk, name: 'vk-linux-ninja-debug' },
+        { ...linux, ...ninja, ...release, ...vk, name: 'vk-linux-ninja-release' },
+        { ...win, ...vscode, ...debug, ...vk, name: 'vk-win-vscode-debug' },
+        { ...win, ...vscode, ...release, ...vk, name: 'vk-win-vscode-release' },
+        { ...win, ...ninja, ...debug, ...vk, name: 'vk-win-ninja-debug' },
+        { ...win, ...ninja, ...release, ...vk, name: 'vk-win-ninja-release' },
+    ] as ConfigDesc[];
+    configs.forEach((config) => c.addConfig(config));
 }
 
 export function build(b: Builder): void {
