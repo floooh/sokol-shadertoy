@@ -130,7 +130,6 @@ export function build(b: Builder): void {
             'main.c',
             'gfx.c',
             'shd.c',
-            'filedialog.c',
             'ui.c',
             'ui_display.c',
             'ui_editor.cc',

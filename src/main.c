@@ -7,9 +7,9 @@
 #include "sokol_imgui.h"
 #include "sokol_gfx_imgui.h"
 #include "sokol_app_imgui.h"
+#include "sokol_filedialog.h"
 #include "gfx.h"
 #include "shd.h"
-#include "filedialog.h"
 #include "ui.h"
 #include "ui_display.h"
 #include "ui_editor.h"
@@ -30,7 +30,7 @@ static void init(void) {
     sgimgui_setup(&(sgimgui_desc_t){0});
     sappimgui_setup();
     simgui_setup(&(simgui_desc_t){0});
-    fdlg_setup(&(fdlg_desc_t){
+    sfdlg_setup(&(sfdlg_desc_t){
         .logger.func = slog_func,
     });
     shd_init();
@@ -47,7 +47,7 @@ static void init(void) {
 }
 
 static void frame(void) {
-    fdlg_dowork();
+    sfdlg_dowork();
     const double dt = sapp_frame_duration();
     state.time += dt;
     state.frame += 1;
@@ -106,7 +106,7 @@ static void frame(void) {
 static void shutdown(void) {
     ui_shutdown();
     shd_shutdown();
-    fdlg_shutdown();
+    sfdlg_shutdown();
     gfx_shutdown();
     simgui_shutdown();
     sappimgui_shutdown();

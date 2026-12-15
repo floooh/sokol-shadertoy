@@ -2,12 +2,12 @@
 #include "cimgui_internal.h"
 #include "sokol_app.h"
 #include "sokol_gfx.h"
+#include "sokol_filedialog.h"
 #include "sokol_app_imgui.h"
 #include "sokol_gfx_imgui.h"
 #include "ui.h"
 #include "ui_editor.h"
 #include "ui_display.h"
-#include "filedialog.h"
 #include "util.h"
 #include <memory.h>
 
@@ -41,49 +41,35 @@ static const void* ui_parent_window(void) {
     #endif
 }
 
-static void ui_load_cb(const fdlg_load_response_t* r) {
-    if (r->opened) {
-        if (r->file_size <= UI_MAX_SOURCE_SIZE) {
-            fdlg_bind_buffer((fdlg_range_t){
-                .ptr = malloc(r->file_size + 1),
-                .size = r->file_size,
-            });
-        }
-    } else if (r->loaded) {
-        char* text = (char*)r->buffer.ptr;
-        text[r->data.size] = 0; // safe because alloc size is +1
-        ui_editor_set_text(text);
-    }
-    if (r->finished) {
-        free((void*)r->buffer.ptr);
+static void ui_load_cb(const sfdlg_load_response_t* r) {
+    if (r->success) {
+        // NOTE: sokol_filedialog.h guarantees a terminating zero
+        ui_editor_set_text((char*)r->data.ptr);
     }
 }
 
-static void ui_save_cb(const fdlg_save_response_t* r) {
-    free(r->user_data);
+static void ui_save_cb(const sfdlg_save_response_t* r) {
+    // FIXME: log successful save
+    (void)r;
 }
 
-static void ui_save(bool last_file) {
-    const char* src = ui_editor_get_text();
-    const size_t len = strlen(src);
-    char* text = malloc(len + 1);
-    memcpy(text, src, len + 1);
-    const bool started = fdlg_save(&(fdlg_save_desc_t){
+static void ui_save(bool quick_save) {
+    const char* text = ui_editor_get_text();
+    const size_t len = strlen(text);
+    sfdlg_save(&(sfdlg_save_desc_t){
+        .quick_slot = 0,
+        .quick_save = quick_save,
         .title = "Save Shader",
         .default_name = "shader.glsl",
         .parent_window = ui_parent_window(),
-        .last_file = last_file,
         .data = { .ptr = text, .size = len },
         .callback = ui_save_cb,
-        .user_data = text,
     });
-    if (!started) {
-        free(text);
-    }
 }
 
 static void ui_open(void) {
-    fdlg_load(&(fdlg_load_desc_t){
+    sfdlg_load(&(sfdlg_load_desc_t){
+        .quick_slot = 0,
         .title = "Open Shader",
         .parent_window = ui_parent_window(),
         .callback = ui_load_cb,
@@ -94,7 +80,7 @@ static void ui_menu(void) {
     if (igBeginMainMenuBar()) {
         if (igBeginMenu("File")) {
             const bool osx = igGetIO()->ConfigMacOSXBehaviors;
-            const bool idle = !fdlg_busy();
+            const bool idle = !sfdlg_busy();
             if (igMenuItemEx("Open...", osx ? "Cmd+O" : "Ctrl+O", false, idle)) {
                 ui_open();
             }
