@@ -27,20 +27,6 @@ void ui_shutdown(void) {
     ui_editor_shutdown();
 }
 
-static const void* ui_parent_window(void) {
-    #if defined(__EMSCRIPTEN__)
-        return 0;
-    #elif defined(__APPLE__)
-        return sapp_macos_get_window();
-    #elif defined(_WIN32)
-        return sapp_win32_get_hwnd();
-    #elif defined(__linux__)
-        return sapp_x11_get_window();
-    #else
-        return 0;
-    #endif
-}
-
 static void ui_load_cb(const sfdlg_load_response_t* r) {
     if (r->success) {
         // NOTE: sokol_filedialog.h guarantees a terminating zero
@@ -61,7 +47,7 @@ static void ui_save(bool quick_save) {
         .quick_save = quick_save,
         .title = "Save Shader",
         .default_name = "shader.glsl",
-        .parent_window = ui_parent_window(),
+        .parent_window = sapp_get_platform_window_handle(),
         .data = { .ptr = text, .size = len },
         .callback = ui_save_cb,
     });
@@ -71,7 +57,7 @@ static void ui_open(void) {
     sfdlg_load(&(sfdlg_load_desc_t){
         .quick_slot = 0,
         .title = "Open Shader",
-        .parent_window = ui_parent_window(),
+        .parent_window = sapp_get_platform_window_handle(),
         .callback = ui_load_cb,
     });
 }
