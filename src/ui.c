@@ -9,7 +9,7 @@
 #include "ui_editor.h"
 #include "ui_display.h"
 #include "util.h"
-#include <memory.h>
+#include <string.h>
 
 #define UI_MAX_SOURCE_SIZE (1024 * 1024)
 
