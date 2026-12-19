@@ -47,7 +47,7 @@ static void ui_save(bool quick_save) {
         .quick_save = quick_save,
         .title = "Save Shader",
         .default_name = "shader.glsl",
-        .parent_window = sapp_get_platform_window_handle(),
+        .parent_window = sapp_get_platform_window(),
         .data = { .ptr = text, .size = len },
         .callback = ui_save_cb,
     });
@@ -57,7 +57,7 @@ static void ui_open(void) {
     sfdlg_load(&(sfdlg_load_desc_t){
         .quick_slot = 0,
         .title = "Open Shader",
-        .parent_window = sapp_get_platform_window_handle(),
+        .parent_window = sapp_get_platform_window(),
         .callback = ui_load_cb,
     });
 }
@@ -66,14 +66,13 @@ static void ui_menu(void) {
     if (igBeginMainMenuBar()) {
         if (igBeginMenu("File")) {
             const bool osx = igGetIO()->ConfigMacOSXBehaviors;
-            const bool idle = !sfdlg_busy();
-            if (igMenuItemEx("Open...", osx ? "Cmd+O" : "Ctrl+O", false, idle)) {
+            if (igMenuItemEx("Open...", osx ? "Cmd+O" : "Ctrl+O", false, true)) {
                 ui_open();
             }
-            if (igMenuItemEx("Save", osx ? "Cmd+S" : "Ctrl+S", false, idle)) {
+            if (igMenuItemEx("Save", osx ? "Cmd+S" : "Ctrl+S", false, true)) {
                 ui_save(true);
             }
-            if (igMenuItemEx("Save As...", osx ? "Cmd+Shift+S" : "Ctrl+Shift+S", false, idle)) {
+            if (igMenuItemEx("Save As...", osx ? "Cmd+Shift+S" : "Ctrl+Shift+S", false, true)) {
                 ui_save(false);
             }
             igEndMenu();
